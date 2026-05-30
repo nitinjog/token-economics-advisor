@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Token Economics Advisor — match the model to the work</title>
+<style>
+  :root{
+    --bg:#fbfbf9; --surface:#ffffff; --ink:#1a1a1a; --muted:#666; --faint:#9a9a94;
+    --line:#ececea; --accent:#1D9E75; --accent-d:#0f6e56;
+    --low:#5DCAA5; --low-bg:#E1F5EE; --low-ink:#0c5e44;
+    --mid:#E0A84A; --mid-bg:#FCF2DF; --mid-ink:#7a4708;
+    --high:#E0714A; --high-bg:#FBEAE2; --high-ink:#8a3318;
+    --radius:14px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#1a1916; --surface:#23221e; --ink:#f0efe9; --muted:#b4b2a9; --faint:#888780;
+      --line:#36352f; --low-bg:#0c4636; --low-ink:#9FE1CB; --mid-bg:#4a2f08; --mid-ink:#FAC775;
+      --high-bg:#5a2615; --high-ink:#F5C4B3; }
+  }
+  *{ box-sizing:border-box; margin:0; padding:0; }
+  body{ font-family:-apple-system,"Segoe UI","Helvetica Neue",Arial,sans-serif; background:var(--bg); color:var(--ink); line-height:1.55; -webkit-font-smoothing:antialiased; }
+  .wrap{ max-width:920px; margin:0 auto; padding:40px 22px 64px; }
+  header{ margin-bottom:8px; }
+  .kicker{ font-size:13px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--accent); margin-bottom:10px; }
+  h1{ font-size:30px; font-weight:700; letter-spacing:-.01em; line-height:1.2; margin-bottom:10px; }
+  .lead{ font-size:16.5px; color:var(--muted); max-width:680px; margin-bottom:8px; }
+  .grid{ display:grid; grid-template-columns:1fr 1fr; gap:26px; margin-top:30px; }
+  @media (max-width:760px){ .grid{ grid-template-columns:1fr; } }
+  .card{ background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:22px 22px 24px; }
+  .card h2{ font-size:13px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--faint); margin-bottom:18px; }
+  .ctl{ margin-bottom:20px; }
+  .ctl:last-child{ margin-bottom:0; }
+  .ctl .top{ display:flex; justify-content:space-between; align-items:baseline; margin-bottom:7px; }
+  .ctl label{ font-size:14.5px; font-weight:600; color:var(--ink); }
+  .ctl .val{ font-size:13px; font-weight:700; color:var(--accent-d); min-width:78px; text-align:right; }
+  .ctl .hint{ font-size:12.5px; color:var(--faint); margin-top:5px; line-height:1.4; }
+  input[type=range]{ -webkit-appearance:none; appearance:none; width:100%; height:5px; border-radius:5px; background:var(--line); outline:none; cursor:pointer; }
+  input[type=range]::-webkit-slider-thumb{ -webkit-appearance:none; appearance:none; width:20px; height:20px; border-radius:50%; background:var(--accent); border:3px solid var(--surface); box-shadow:0 0 0 1px var(--line); cursor:pointer; }
+  input[type=range]::-moz-range-thumb{ width:20px; height:20px; border-radius:50%; background:var(--accent); border:3px solid var(--surface); cursor:pointer; }
+  .ind-toggle{ display:flex; gap:8px; margin-top:8px; }
+  .ind-toggle button{ flex:1; padding:9px; border:1px solid var(--line); background:transparent; color:var(--muted); font-size:13px; font-weight:600; border-radius:9px; cursor:pointer; font-family:inherit; transition:all .12s; }
+  .ind-toggle button.on{ background:var(--accent); color:#fff; border-color:var(--accent); }
+  .preset-row{ display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
+  .preset-row button{ padding:7px 13px; border:1px solid var(--line); background:transparent; color:var(--muted); font-size:12.5px; font-weight:600; border-radius:20px; cursor:pointer; font-family:inherit; transition:all .12s; }
+  .preset-row button:hover{ border-color:var(--accent); color:var(--accent-d); }
+  /* result */
+  .result{ margin-top:26px; border-radius:var(--radius); border:1.5px solid; padding:26px 26px 28px; transition:all .25s; }
+  .result.low{ background:var(--low-bg); border-color:var(--low); }
+  .result.mid{ background:var(--mid-bg); border-color:var(--mid); }
+  .result.high{ background:var(--high-bg); border-color:var(--high); }
+  .result .tier{ font-size:12px; font-weight:800; letter-spacing:.1em; text-transform:uppercase; }
+  .result.low .tier,.result.low .model,.result.low .why{ color:var(--low-ink); }
+  .result.mid .tier,.result.mid .model,.result.mid .why{ color:var(--mid-ink); }
+  .result.high .tier,.result.high .model,.result.high .why{ color:var(--high-ink); }
+  .result .model{ font-size:25px; font-weight:700; margin:6px 0 4px; letter-spacing:-.01em; }
+  .result .score{ font-size:13px; font-weight:600; opacity:.8; margin-bottom:14px; }
+  .result .why{ font-size:14.5px; line-height:1.5; opacity:.95; }
+  .meter{ height:8px; border-radius:8px; background:rgba(0,0,0,.08); margin:16px 0 6px; overflow:hidden; }
+  @media (prefers-color-scheme: dark){ .meter{ background:rgba(255,255,255,.12);} }
+  .meter .fill{ height:100%; border-radius:8px; transition:width .3s ease; }
+  .result.low .fill{ background:var(--low); } .result.mid .fill{ background:var(--mid); } .result.high .fill{ background:var(--high); }
+  .meter-labels{ display:flex; justify-content:space-between; font-size:11.5px; font-weight:600; opacity:.7; }
+  .guidance{ margin-top:14px; padding-top:14px; border-top:1px solid rgba(0,0,0,.1); font-size:13.5px; line-height:1.5; }
+  @media (prefers-color-scheme: dark){ .guidance{ border-color:rgba(255,255,255,.12);} }
+  .guidance b{ font-weight:700; }
+  .share-btn{ margin-top:18px; width:100%; padding:12px; border-radius:10px; border:1.5px solid currentColor; background:transparent; font-family:inherit; font-size:14px; font-weight:700; cursor:pointer; transition:opacity .12s; }
+  .result.low .share-btn{ color:var(--low-ink); } .result.mid .share-btn{ color:var(--mid-ink); } .result.high .share-btn{ color:var(--high-ink); }
+  .share-btn:hover{ opacity:.7; }
+  .toast{ position:fixed; left:50%; bottom:28px; transform:translateX(-50%) translateY(20px); background:var(--ink); color:var(--bg); font-size:13.5px; font-weight:600; padding:11px 20px; border-radius:24px; opacity:0; pointer-events:none; transition:all .25s; z-index:10; }
+  .toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+  footer{ margin-top:34px; font-size:12.5px; color:var(--faint); line-height:1.6; text-align:center; }
+  footer a{ color:var(--accent-d); }
+  .disclaimer{ margin-top:10px; font-size:12px; color:var(--faint); font-style:italic; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="kicker">Token economics &middot; org design</div>
+    <h1>Match the model to the work, not the job title</h1>
+    <p class="lead">Move the sliders to describe a role or task. The advisor weighs complexity, risk, judgement and determinism to suggest a token-intensity tier and a model class. Start from an industry preset, then tune.</p>
+  </header>
+
+  <div class="preset-row" id="presets"></div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>The dials</h2>
+      <div class="ctl">
+        <div class="top"><label for="s1">Context complexity &amp; density</label><span class="val" id="v1"></span></div>
+        <input type="range" id="s1" min="0" max="100" value="50">
+        <div class="hint">How much context, nuance and reasoning depth the task demands.</div>
+      </div>
+      <div class="ctl">
+        <div class="top"><label for="s2">Compliance &amp; risk impact</label><span class="val" id="v2"></span></div>
+        <input type="range" id="s2" min="0" max="100" value="50">
+        <div class="hint">Regulatory exposure and cost of an error — margin, legal or safety.</div>
+      </div>
+      <div class="ctl">
+        <div class="top"><label for="s3">Judgement requirement</label><span class="val" id="v3"></span></div>
+        <input type="range" id="s3" min="0" max="100" value="50">
+        <div class="hint">How much human-grade discernment vs. mechanical execution.</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>&nbsp;</h2>
+      <div class="ctl">
+        <div class="top"><label>Outcome type</label><span class="val" id="v4"></span></div>
+        <div class="ind-toggle" id="det">
+          <button data-v="0">Deterministic</button>
+          <button data-v="50">Mixed</button>
+          <button data-v="100">Probabilistic</button>
+        </div>
+        <div class="hint">One correct answer vs. open-ended generation or inference.</div>
+      </div>
+      <div class="ctl">
+        <div class="top"><label for="s5">Volume &amp; frequency</label><span class="val" id="v5"></span></div>
+        <input type="range" id="s5" min="0" max="100" value="50">
+        <div class="hint">High-volume work rewards caching and the cheapest viable model.</div>
+      </div>
+      <div class="ctl">
+        <div class="top"><label for="s6">Autonomy / agentic depth</label><span class="val" id="v6"></span></div>
+        <input type="range" id="s6" min="0" max="100" value="30">
+        <div class="hint">Multi-step agent loops multiply token consumption geometrically.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="result" id="result">
+    <div class="tier" id="tier"></div>
+    <div class="model" id="model"></div>
+    <div class="score" id="score"></div>
+    <div class="meter"><div class="fill" id="fill"></div></div>
+    <div class="meter-labels"><span>Cheapest model &middot; cache hard</span><span>Frontier &middot; govern not cap</span></div>
+    <div class="why" id="why"></div>
+    <div class="guidance" id="guidance"></div>
+    <button class="share-btn" id="shareBtn"><span id="shareLabel">Copy shareable link to this scenario</span></button>
+  </div>
+  <div class="toast" id="toast">Link copied to clipboard</div>
+
+  <footer>
+    A decision aid, not a pricing engine. Weightings are illustrative and tunable in the source.<br>
+    Built on the token-economics framework: complexity &middot; context &middot; determinism &middot; risk &middot; consequence.
+    <div class="disclaimer">Calibrate the weights to your own model tiers and cost data before operational use.</div>
+    <div class="disclaimer">This is a personal experiment. The views expressed and the framework presented are my own and do not represent those of my employer.</div>
+  </footer>
+</div>
+
+<script>
+  var det = 50;
+  var presets = {
+    "FS · Compliance (AML/KYC)": [70,95,55,10,40,55],
+    "FS · Risk & pricing":       [85,80,90,75,25,60],
+    "Consumer · Personalisation":[60,25,55,90,80,55],
+    "Telecom · Network data":    [55,40,35,30,95,45],
+    "Life sci · Trial design":   [90,90,95,80,15,55],
+    "Mfg · Predictive maint.":   [65,55,45,55,75,60],
+    "Generic · Doc lookup":      [20,15,15,10,90,15]
+  };
+
+  function pill(v){ return v < 34 ? "Low" : v < 67 ? "Mid" : "High"; }
+  function setVal(id,v){ document.getElementById(id).textContent = pill(v)+" ("+v+")"; }
+
+  function compute(){
+    var s1=+document.getElementById('s1').value;
+    var s2=+document.getElementById('s2').value;
+    var s3=+document.getElementById('s3').value;
+    var s5=+document.getElementById('s5').value;
+    var s6=+document.getElementById('s6').value;
+    setVal('v1',s1); setVal('v2',s2); setVal('v3',s3); setVal('v5',s5); setVal('v6',s6);
+    document.getElementById('v4').textContent = det===0?"Deterministic":det===100?"Probabilistic":"Mixed";
+
+    // Weighted intensity score. Volume pulls DOWN (cache + cheap model);
+    // everything else pushes UP. Determinism pushes down, probabilistic up.
+    var score =
+        s1*0.24 +           // complexity
+        s2*0.26 +           // compliance/risk
+        s3*0.22 +           // judgement
+        det*0.14 +          // probabilistic
+        s6*0.14 -           // agentic depth
+        s5*0.18;            // volume discount
+    score = Math.max(0, Math.min(100, Math.round(score + 18))); // recentre
+
+    var tier, model, why, guide, cls;
+    if(score < 38){
+      cls="low"; tier="Low token intensity";
+      model="Small / efficient model";
+      why="Deterministic, well-scoped, often high-volume. The cheapest capable model wins — cache aggressively and reserve larger models for exceptions.";
+      guide="<b>Spend strategy:</b> minimise cost per call. Route to a small model, cache repeated queries, batch where possible. Spending frontier tokens here is pure margin leakage.";
+    } else if(score < 68){
+      cls="mid"; tier="Mid token intensity";
+      model="Mid-tier model + verification";
+      why="Real reasoning or notable risk, but bounded. A capable mid-tier model with a human-in-the-loop or an audit step is the sweet spot.";
+      guide="<b>Spend strategy:</b> pay for traceability and review, not raw frontier capability. Add verification layers where compliance bites; keep a smaller model as fallback for the easy share.";
+    } else {
+      cls="high"; tier="High token intensity";
+      model="Frontier model · agents · RAG";
+      why="Probabilistic, complex and consequential — a wrong answer moves margin, breaches compliance, or carries safety risk. This is where capability matters most.";
+      guide="<b>Spend strategy:</b> govern, don't cap. Frontier models, retrieval grounding and agentic workflows are justified — but instrument every loop, because agentic depth multiplies tokens fast. Under-spec here and you optimise exactly the wrong thing.";
+    }
+
+    var r=document.getElementById('result');
+    r.className = "result "+cls;
+    document.getElementById('tier').textContent = tier;
+    document.getElementById('model').textContent = model;
+    document.getElementById('score').textContent = "Intensity score: "+score+" / 100";
+    document.getElementById('fill').style.width = score+"%";
+    document.getElementById('why').textContent = why;
+    document.getElementById('guidance').innerHTML = guide;
+  }
+
+  // wire sliders
+  ['s1','s2','s3','s5','s6'].forEach(function(id){
+    document.getElementById(id).addEventListener('input', compute);
+  });
+  // determinism toggle
+  var detBtns = document.querySelectorAll('#det button');
+  function setDet(v){
+    det = v;
+    detBtns.forEach(function(b){ b.classList.toggle('on', +b.dataset.v===v); });
+    compute();
+  }
+  detBtns.forEach(function(b){ b.addEventListener('click', function(){ setDet(+b.dataset.v); }); });
+  setDet(50);
+
+  // presets
+  var pr=document.getElementById('presets');
+  Object.keys(presets).forEach(function(name){
+    var b=document.createElement('button');
+    b.textContent=name;
+    b.addEventListener('click', function(){
+      var p=presets[name];
+      document.getElementById('s1').value=p[0];
+      document.getElementById('s2').value=p[1];
+      document.getElementById('s3').value=p[2];
+      setDet(p[3]>=67?100:p[3]<=33?0:50);
+      document.getElementById('s5').value=p[4];
+      document.getElementById('s6').value=p[5];
+      compute();
+    });
+    pr.appendChild(b);
+  });
+
+  // ---- shareable scenario via URL ----
+  function currentState(){
+    return [
+      document.getElementById('s1').value,
+      document.getElementById('s2').value,
+      document.getElementById('s3').value,
+      det,
+      document.getElementById('s5').value,
+      document.getElementById('s6').value
+    ].join('-');
+  }
+  function applyState(str){
+    var p = str.split('-').map(Number);
+    if(p.length!==6 || p.some(isNaN)) return false;
+    document.getElementById('s1').value=Math.max(0,Math.min(100,p[0]));
+    document.getElementById('s2').value=Math.max(0,Math.min(100,p[1]));
+    document.getElementById('s3').value=Math.max(0,Math.min(100,p[2]));
+    setDet(p[3]>=67?100:p[3]<=33?0:50);
+    document.getElementById('s5').value=Math.max(0,Math.min(100,p[4]));
+    document.getElementById('s6').value=Math.max(0,Math.min(100,p[5]));
+    compute();
+    return true;
+  }
+  function toast(msg){
+    var t=document.getElementById('toast');
+    t.textContent=msg; t.classList.add('show');
+    setTimeout(function(){ t.classList.remove('show'); }, 2200);
+  }
+  document.getElementById('shareBtn').addEventListener('click', function(){
+    var url = location.origin + location.pathname + '#s=' + currentState();
+    function done(){ toast('Link copied — opens this exact scenario'); }
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(url).then(done).catch(function(){ prompt('Copy this link:', url); });
+    } else {
+      prompt('Copy this link:', url);
+    }
+    history.replaceState(null,'','#s='+currentState());
+  });
+
+  // restore from URL hash if present, else default compute
+  (function init(){
+    var h = location.hash;
+    if(h && h.indexOf('#s=')===0 && applyState(h.slice(3))) return;
+    compute();
+  })();
+</script>
+</body>
+</html>
